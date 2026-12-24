@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QMenu>
 #include <QProxyStyle>
 #include <QStyleHints>
 
@@ -10,6 +11,15 @@ namespace {
 class LauncherStyle : public QProxyStyle {
 public:
 	using QProxyStyle::QProxyStyle;
+
+	int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override {
+		const int size = QProxyStyle::pixelMetric(metric, option, widget);
+		if (metric == PM_SmallIconSize && qobject_cast<const QMenu*>(widget)) {
+			// Match the launch buttons' 16x16 icons when Fusion scales menu icons down.
+			return qMax(size, 16);
+		}
+		return size;
+	}
 
 	QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& contentsSize, const QWidget* widget) const override {
 		auto size = QProxyStyle::sizeFromContents(type, option, contentsSize, widget);

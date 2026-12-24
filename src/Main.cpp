@@ -1,7 +1,10 @@
 #include <QApplication>
+#include <QCheckBox>
 #include <QMenu>
+#include <QPainter>
 #include <QProxyStyle>
 #include <QStyleHints>
+#include <QStyleOption>
 
 #include "Config.h"
 #include "Window.h"
@@ -18,7 +21,27 @@ public:
 			// Match the launch buttons' 16x16 icons when Fusion scales menu icons down.
 			return qMax(size, 16);
 		}
+		if ((metric == PM_IndicatorWidth || metric == PM_IndicatorHeight) && qobject_cast<const QCheckBox*>(widget)) {
+			// Keep checkbox indicators readable when Fusion scales them down.
+			return qMax(size, 16);
+		}
 		return size;
+	}
+
+	void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const override {
+		QProxyStyle::drawPrimitive(element, option, painter, widget);
+		if (element != PE_IndicatorCheckBox || !qobject_cast<const QCheckBox*>(widget) || option->palette.base().color().lightness() >= 128) {
+			return;
+		}
+
+		// Keep the native check mark and outline the box against dark backgrounds.
+		auto outline = option->palette.text().color();
+		outline.setAlphaF(0.65f);
+		painter->save();
+		painter->setPen(outline);
+		painter->setBrush(Qt::NoBrush);
+		painter->drawRect(QRectF{option->rect}.adjusted(0.5, 0.5, -0.5, -0.5));
+		painter->restore();
 	}
 
 	QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& contentsSize, const QWidget* widget) const override {

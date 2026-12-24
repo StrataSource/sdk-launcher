@@ -47,6 +47,7 @@ NewP2CEAddonDialog::NewP2CEAddonDialog(QString gameRoot_, QWidget* parent)
 	layout->addRow(tr("Addon Type"), this->addonType);
 
 	this->addShortcutOnDesktop = new QCheckBox{this};
+	this->addShortcutOnDesktop->setSizePolicy({QSizePolicy::Minimum, QSizePolicy::Preferred, QSizePolicy::CheckBox});
 	this->addShortcutOnDesktop->setCheckState(Qt::Unchecked);
 	layout->addRow(tr("Create Desktop Shortcut"), this->addShortcutOnDesktop);
 

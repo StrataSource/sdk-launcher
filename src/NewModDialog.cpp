@@ -182,6 +182,7 @@ NewModDialog::NewModDialog(QString gameRoot_, QString downloadURL_, QWidget* par
 	layout->addRow(tr("Mod ID"), this->modID);
 
 	this->addShortcutOnDesktop = new QCheckBox{this};
+	this->addShortcutOnDesktop->setSizePolicy({QSizePolicy::Minimum, QSizePolicy::Preferred, QSizePolicy::CheckBox});
 	this->addShortcutOnDesktop->setCheckState(Qt::Checked);
 	layout->addRow(tr("Create Desktop Shortcut"), this->addShortcutOnDesktop);
 

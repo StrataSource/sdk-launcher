@@ -1,8 +1,28 @@
 #include <QApplication>
+#include <QProxyStyle>
 #include <QStyleHints>
 
 #include "Config.h"
 #include "Window.h"
+
+namespace {
+
+class LauncherStyle : public QProxyStyle {
+public:
+	using QProxyStyle::QProxyStyle;
+
+	QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& contentsSize, const QWidget* widget) const override {
+		auto size = QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
+		if (type == CT_MenuItem) {
+			// Fusion can paint a wider icon column than it measures at low DPI.
+			// Reserve a square on each side of the label for icons, arrows and margins.
+			size.setWidth(qMax(size.width(), contentsSize.width() + 2 * size.height()));
+		}
+		return size;
+	}
+};
+
+} // namespace
 
 int main(int argc, char** argv) {
 	QCoreApplication::setOrganizationName(PROJECT_ORGANIZATION.data());
@@ -15,8 +35,8 @@ int main(int argc, char** argv) {
 
 	QApplication app(argc, argv);
 
-	if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark) {
-		QApplication::setStyle("fusion");
+	if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark || QApplication::style()->name() == "fusion") {
+		QApplication::setStyle(new LauncherStyle("fusion"));
 	}
 
 	auto* window = new Window;

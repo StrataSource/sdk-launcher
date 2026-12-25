@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QCheckBox>
+#include <QFontMetrics>
+#include <QImage>
 #include <QMenu>
 #include <QPainter>
 #include <QProxyStyle>
@@ -36,6 +38,13 @@ public:
 
 	int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override {
 		const int size = QProxyStyle::pixelMetric(metric, option, widget);
+		// Keep Fusion's standard scrollbar thickness and minimum handle length at low logical DPI.
+		if (metric == PM_ScrollBarExtent) {
+			return qMax(size, 14);
+		}
+		if (metric == PM_ScrollBarSliderMin) {
+			return qMax(size, 26);
+		}
 		if (metric == PM_ButtonIconSize || (metric == PM_SmallIconSize && qobject_cast<const QMenu*>(widget))) {
 			// Match the launch buttons' 16x16 icons when Fusion scales icons down.
 			return qMax(size, 16);
@@ -63,6 +72,23 @@ public:
 	}
 
 	void drawComplexControl(ComplexControl control, const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const override {
+		if (control == CC_ScrollBar && option->fontMetrics.fontDpi() < 96) {
+			// Fusion sizes the arrows from the font DPI, independently of the scrollbar thickness.
+			// Give just the scrollbar a 96 DPI reference device for its native painting.
+			if (const auto* slider = qstyleoption_cast<const QStyleOptionSlider*>(option)) {
+				static const auto metrics = [] {
+					QImage reference(1, 1, QImage::Format_RGB32);
+					reference.setDotsPerMeterX(qRound(96 / 0.0254));
+					reference.setDotsPerMeterY(qRound(96 / 0.0254));
+					return QFontMetrics(QApplication::font(), &reference);
+				}();
+				auto bar = *slider;
+				bar.fontMetrics = metrics;
+				QProxyStyle::drawComplexControl(control, &bar, painter, widget);
+				return;
+			}
+		}
+
 		const auto* combo = qstyleoption_cast<const QStyleOptionComboBox*>(option);
 		if (control != CC_ComboBox || !combo || !(combo->subControls & SC_ComboBoxArrow)
 			|| QProxyStyle::subControlRect(control, option, SC_ComboBoxArrow, widget).width() >= comboArrowWidth) {

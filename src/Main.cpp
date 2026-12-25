@@ -14,11 +14,27 @@ namespace {
 class LauncherStyle : public QProxyStyle {
 public:
 	using QProxyStyle::QProxyStyle;
+	using QProxyStyle::polish;
+
+	void polish(QPalette& palette) override {
+		QProxyStyle::polish(palette);
+		// Some dark themes leave the default translucent black placeholder on a dark field.
+		for (auto group : {QPalette::Active, QPalette::Inactive}) {
+			const auto base = palette.color(group, QPalette::Base).lightnessF();
+			const auto hint = palette.color(group, QPalette::PlaceholderText);
+			auto text = palette.color(group, QPalette::Text);
+			const auto hintContrast = qAbs(hint.lightnessF() - base) * hint.alphaF();
+			if (hintContrast < qAbs(text.lightnessF() - base) * 0.5f) {
+				text.setAlphaF(0.65f);
+				palette.setColor(group, QPalette::PlaceholderText, text);
+			}
+		}
+	}
 
 	int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override {
 		const int size = QProxyStyle::pixelMetric(metric, option, widget);
-		if (metric == PM_SmallIconSize && qobject_cast<const QMenu*>(widget)) {
-			// Match the launch buttons' 16x16 icons when Fusion scales menu icons down.
+		if (metric == PM_ButtonIconSize || (metric == PM_SmallIconSize && qobject_cast<const QMenu*>(widget))) {
+			// Match the launch buttons' 16x16 icons when Fusion scales icons down.
 			return qMax(size, 16);
 		}
 		if ((metric == PM_IndicatorWidth || metric == PM_IndicatorHeight) && qobject_cast<const QCheckBox*>(widget)) {

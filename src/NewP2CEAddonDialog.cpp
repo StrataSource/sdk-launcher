@@ -22,13 +22,14 @@ NewP2CEAddonDialog::NewP2CEAddonDialog(QString gameRoot_, QWidget* parent)
 	// Window setup
 	this->setModal(true);
 	this->setWindowTitle(tr("New Addon"));
-	this->setMinimumWidth(350);
 
 	// Create UI elements
 	auto* layout = new QFormLayout{this};
 
 	this->addonID = new QLineEdit{this};
 	this->addonID->setPlaceholderText(tr("For example: p2ce, revolution, portal2"));
+	const int placeholderWidth = this->addonID->fontMetrics().horizontalAdvance(this->addonID->placeholderText());
+	this->addonID->setMinimumWidth(placeholderWidth + this->addonID->minimumSizeHint().width());
 	layout->addRow(tr("Addon ID"), this->addonID);
 
 	this->addonName = new QLineEdit{this};

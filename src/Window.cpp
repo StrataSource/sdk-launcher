@@ -12,6 +12,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProcess>
+#include <QScreen>
 #include <QScrollArea>
 #include <QStyle>
 #include <QStyleHints>
@@ -30,21 +31,6 @@
 #endif
 
 namespace {
-
-// NOLINTNEXTLINE(*-no-recursion)
-void clearLayout(QLayout* layout, bool deleteWidgets = true) {
-	while (QLayoutItem* item = layout->takeAt(0)) {
-		if (deleteWidgets) {
-			if (QWidget* widget = item->widget()) {
-				widget->deleteLater();
-			}
-		}
-		if (QLayout* childLayout = item->layout()) {
-			clearLayout(childLayout, deleteWidgets);
-		}
-		delete item;
-	}
-}
 
 #ifdef _WIN32
 [[nodiscard]] QIcon getExecutableIcon(const QString& path) {
@@ -161,17 +147,10 @@ Window::Window(QWidget* parent)
 	});
 
 	// Add content
-	auto* scrollArea = new QScrollArea;
-	scrollArea->setFrameStyle(0);
-	scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAlwaysOff);
-	scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAsNeeded);
-	scrollArea->setWidgetResizable(true);
-
-	this->main = new QWidget;
-	scrollArea->setWidget(this->main);
-	this->setCentralWidget(scrollArea);
-
-	new QVBoxLayout(this->main);
+	this->scrollArea = new QScrollArea;
+	this->scrollArea->setFrameStyle(0);
+	this->scrollArea->setWidgetResizable(true);
+	this->setCentralWidget(this->scrollArea);
 
 	this->loadMostRecentGameConfig();
 }
@@ -210,14 +189,15 @@ void Window::loadDefaultGameConfig() {
 }
 
 void Window::loadGameConfig(const QString& path) {
-	auto* layout = dynamic_cast<QVBoxLayout*>(this->main->layout());
-	::clearLayout(layout);
+	// Build the whole layout before displaying it so reloads measure all the new rows.
+	auto* content = new QWidget;
+	auto* layout = new QVBoxLayout(content);
 
 	auto gameConfig = GameConfig::parse(path);
 	if (!gameConfig) {
-		auto* test = new QLabel(tr("Invalid game configuration."), this->main);
-		layout->addWidget(test);
+		layout->addWidget(new QLabel(tr("Invalid game configuration."), content));
 		layout->addStretch();
+		this->scrollArea->setWidget(content);
 		return;
 	}
 
@@ -306,29 +286,30 @@ void Window::loadGameConfig(const QString& path) {
 		gameConfig->setVariable("GAME_ICON", "");
 	}
 
-	this->buttons.clear();
 	for (int i = 0; i < gameConfig->getSections().size(); i++) {
 		auto& section = gameConfig->getSections()[i];
 
-		auto* name = new QLabel(section.name, this->main);
-		name->setStyleSheet("QLabel { font-size: 11pt; }");
+		auto* name = new QLabel(section.name, content);
+		auto headingFont = name->font();
+		headingFont.setBold(true);
+		name->setFont(headingFont);
 		layout->addWidget(name);
 
-		auto* line = new QFrame(this->main);
+		auto* line = new QFrame(content);
 		line->setFrameShape(QFrame::HLine);
 		layout->addWidget(line);
 
 		for (auto& entry : section.entries) {
-			auto* button = new LaunchButton(this->main);
+			auto* button = new LaunchButton(content);
 			button->setStyleSheet(
 					"LaunchButton          { background-color: rgba(  0,   0, 0,  0); border: none; }\n"
 					"LaunchButton::pressed { background-color: rgba(220, 220, 0, 32); border: none; }\n"
 					"LaunchButton::hover   { background-color: rgba(220, 220, 0, 32); border: none; }");
 			button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+			button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
 			button->setText(entry.name);
 			button->setIconSize({16, 16});
 			layout->addWidget(button);
-			this->buttons.push_back(button);
 
 			bool iconSet = false;
 			if (!entry.iconOverride.isEmpty()) {
@@ -418,11 +399,16 @@ void Window::loadGameConfig(const QString& path) {
 	}
 
 	layout->addStretch();
+	this->scrollArea->setWidget(content);
 
-	// Set window sizing
-	this->resize(gameConfig->getWindowWidth(), gameConfig->getWindowHeight());
-	// Update button widths. Just in case
-	this->resizeEvent(nullptr);
+	// Fit the menu and launch actions, leaving space for a vertical scrollbar on shorter screens.
+	const auto menuSize = this->menuBar()->sizeHint();
+	auto contentSize = layout->minimumSize();
+	contentSize.rwidth() += this->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+	contentSize.setWidth(qMax(contentSize.width(), menuSize.width()));
+	contentSize.rheight() += menuSize.height();
+	const QSize configuredSize{gameConfig->getWindowWidth(), gameConfig->getWindowHeight()};
+	this->resize(configuredSize.expandedTo(contentSize).boundedTo(this->screen()->availableGeometry().size()));
 }
 
 void Window::regenerateRecentConfigs() {
@@ -444,13 +430,4 @@ void Window::regenerateRecentConfigs() {
 		Options::remove(STR_RECENT_CONFIGS);
 		this->regenerateRecentConfigs();
 	});
-}
-
-void Window::resizeEvent(QResizeEvent* event) {
-	for (auto* button : this->buttons) {
-		button->setFixedWidth(this->width() - 18);
-	}
-	if (event) {
-		QMainWindow::resizeEvent(event);
-	}
 }

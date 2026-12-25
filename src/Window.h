@@ -4,9 +4,7 @@
 
 class QAction;
 class QMenu;
-class QResizeEvent;
-
-class LaunchButton;
+class QScrollArea;
 
 class Window : public QMainWindow {
 	Q_OBJECT;
@@ -26,9 +24,6 @@ public:
 
 	void regenerateRecentConfigs();
 
-protected:
-	void resizeEvent(QResizeEvent* event) override;
-
 private:
 	QString gameDefault;
 	bool configUsingLegacyBinDir;
@@ -41,6 +36,5 @@ private:
 	QMenu* utilities_createNewMod;
 	QAction* utilities_createNewAddon;
 
-	QWidget* main;
-	QList<LaunchButton*> buttons;
+	QScrollArea* scrollArea;
 };

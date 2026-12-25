@@ -144,7 +144,6 @@ NewModDialog::NewModDialog(QString gameRoot_, QString downloadURL_, QWidget* par
 	// Window setup
 	this->setModal(true);
 	this->setWindowTitle(tr("New Mod"));
-	this->setMinimumWidth(350);
 
 	// Create UI elements
 	auto* layout = new QFormLayout{this};
@@ -167,6 +166,8 @@ NewModDialog::NewModDialog(QString gameRoot_, QString downloadURL_, QWidget* par
 
 	auto* parentFolderCustomSearch = new QPushButton{parentFolderCustomParent};
 	parentFolderCustomSearch->setIcon(this->style()->standardIcon(QStyle::SP_DirOpenIcon));
+	parentFolderCustomSearch->setAccessibleName(tr("Select Parent Folder"));
+	parentFolderCustomSearch->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 	parentFolderCustomLayout->addWidget(parentFolderCustomSearch);
 
 	QObject::connect(parentFolderCustomSearch, &QPushButton::clicked, this, [this] {
@@ -179,9 +180,12 @@ NewModDialog::NewModDialog(QString gameRoot_, QString downloadURL_, QWidget* par
 
 	this->modID = new QLineEdit{this};
 	this->modID->setPlaceholderText(tr("For example: p2ce, revolution, portal2"));
+	const int placeholderWidth = this->modID->fontMetrics().horizontalAdvance(this->modID->placeholderText());
+	this->modID->setMinimumWidth(placeholderWidth + this->modID->minimumSizeHint().width());
 	layout->addRow(tr("Mod ID"), this->modID);
 
 	this->addShortcutOnDesktop = new QCheckBox{this};
+	this->addShortcutOnDesktop->setSizePolicy({QSizePolicy::Minimum, QSizePolicy::Preferred, QSizePolicy::CheckBox});
 	this->addShortcutOnDesktop->setCheckState(Qt::Checked);
 	layout->addRow(tr("Create Desktop Shortcut"), this->addShortcutOnDesktop);
 

@@ -435,7 +435,9 @@ void Window::regenerateRecentConfigs() {
 		return;
 	}
 	for (int i = 0; i < paths.size(); i++) {
-		this->recent->addAction(("&%1: \"" + paths[i] + "\"").arg((i + 1) % 10), [this, path=paths[i]] {
+		auto displayPath = paths[i];
+		displayPath.replace("&", "&&"); // Escape Qt mnemonic markers in the path.
+		this->recent->addAction(QString{"&%1: \"%2\""}.arg((i + 1) % 10).arg(displayPath), [this, path=paths[i]] {
 			this->loadGameConfig(path);
 		});
 	}

@@ -16,6 +16,9 @@ public:
 	using QProxyStyle::QProxyStyle;
 	using QProxyStyle::polish;
 
+	// Match Fusion's standard 19-pixel arrow area when low logical DPI shrinks it.
+	static constexpr int comboArrowWidth = 19;
+
 	void polish(QPalette& palette) override {
 		QProxyStyle::polish(palette);
 		// Some dark themes leave the default translucent black placeholder on a dark field.
@@ -42,6 +45,46 @@ public:
 			return qMax(size, 16);
 		}
 		return size;
+	}
+
+	QRect subControlRect(ComplexControl control, const QStyleOptionComplex* option, SubControl part, const QWidget* widget) const override {
+		auto rect = QProxyStyle::subControlRect(control, option, part, widget);
+		if (control != CC_ComboBox || (part != SC_ComboBoxArrow && part != SC_ComboBoxEditField)) {
+			return rect;
+		}
+
+		const auto arrow = QProxyStyle::subControlRect(control, option, SC_ComboBoxArrow, widget);
+		const int extra = qMax(0, comboArrowWidth - arrow.width());
+		const bool rtl = option->direction == Qt::RightToLeft;
+		if (part == SC_ComboBoxArrow) {
+			return rect.adjusted(rtl ? 0 : -extra, 0, rtl ? extra : 0, 0);
+		}
+		return rect.adjusted(rtl ? extra : 0, 0, rtl ? 0 : -extra, 0);
+	}
+
+	void drawComplexControl(ComplexControl control, const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const override {
+		const auto* combo = qstyleoption_cast<const QStyleOptionComboBox*>(option);
+		if (control != CC_ComboBox || !combo || !(combo->subControls & SC_ComboBoxArrow)
+			|| QProxyStyle::subControlRect(control, option, SC_ComboBoxArrow, widget).width() >= comboArrowWidth) {
+			QProxyStyle::drawComplexControl(control, option, painter, widget);
+			return;
+		}
+
+		// Fusion scales the triangle independently of its available space.
+		auto frame = *combo;
+		frame.subControls &= ~SC_ComboBoxArrow;
+		QProxyStyle::drawComplexControl(control, &frame, painter, widget);
+
+		const auto arrow = subControlRect(control, option, SC_ComboBoxArrow, widget);
+		auto color = combo->palette.buttonText().color();
+		color.setAlphaF(0.65f);
+		painter->save();
+		painter->translate(QRectF{arrow}.center());
+		painter->setRenderHint(QPainter::Antialiasing);
+		painter->setPen(Qt::NoPen);
+		painter->setBrush(color);
+		painter->drawPolygon(QPolygonF{{-4, -2}, {4, -2}, {0, 2}});
+		painter->restore();
 	}
 
 	void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const override {
